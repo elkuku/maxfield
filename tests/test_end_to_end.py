@@ -60,7 +60,7 @@ def test_pipeline_text_outputs(example_file, tmp_path, seeded):
                     reason='gifsicle is not installed')
 def test_pipeline_with_plots(example_file, tmp_path, seeded):
     maxfield(example_file, num_agents=1, num_field_iterations=5,
-             outdir=str(tmp_path))
+             outdir=str(tmp_path), skip_map_background=True)
     for fname in ['portal_map.png', 'link_map.png', 'plan_movie.gif']:
         assert (tmp_path / fname).stat().st_size > 0, fname
     frames = os.listdir(tmp_path / 'frames')

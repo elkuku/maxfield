@@ -46,7 +46,9 @@ _AP_PER_FIELD = 1250
 # OpenStreetMap tile server (256x256 px tiles). No API key required.
 _OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 _OSM_TILE_SIZE = 256
-_OSM_USER_AGENT = "Ingress-Maxfield (https://github.com/tvwenger/maxfield)"
+_OSM_USER_AGENT = "Ingress-Maxfield (https://github.com/elkuku/maxfield)"
+# Required by the OSM tile usage policy whenever tiles are shown
+_OSM_ATTRIBUTION = "\u00a9 OpenStreetMap contributors"
 
 def _latlon_to_pixel(lon, lat, zoom):
     """
@@ -524,6 +526,11 @@ class Results:
         if self.image is not None:
             implot = ax.imshow(self.image, extent=self.extent,
                                zorder=0)
+            ax.text(0.995, 0.005, _OSM_ATTRIBUTION,
+                    transform=ax.transAxes, ha='right', va='bottom',
+                    fontsize=7, zorder=12,
+                    bbox=dict(facecolor='white', alpha=0.7,
+                              edgecolor='none', pad=1))
         ax.plot(self.plan.portals_mer[:, 0],
                 self.plan.portals_mer[:, 1],
                 marker='o', color=self.color, linestyle='none',

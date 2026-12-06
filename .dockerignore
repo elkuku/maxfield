@@ -1,0 +1,19 @@
+# Only setup.py, maxfield/ and bin/ are needed to build the image.
+.git
+.gitignore
+.idea
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+*.egg-info
+build
+dist
+output
+tests
+pytest.ini
+example
+main.py
+CLAUDE.md
+Dockerfile
+.dockerignore

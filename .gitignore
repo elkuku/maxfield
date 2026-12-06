@@ -9,3 +9,5 @@ courtsquare/
 .pytest_cache/
 __pycache__/
 .venv/
+*.tar
+*.tar.gz

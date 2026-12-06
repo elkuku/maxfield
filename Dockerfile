@@ -4,7 +4,9 @@ WORKDIR /app
 
 COPY . /app
 
-RUN apt-get update && apt-get install -y gifsicle && apt-get clean
+# Patch OS packages to the latest in this Debian release (fewer known CVEs)
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends gifsicle \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir .
 

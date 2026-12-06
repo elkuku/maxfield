@@ -21,10 +21,12 @@ for 3.12+). `gifsicle` must be installed on the system for GIF output.
 ```bash
 uv venv -p 3.11 .venv && . .venv/bin/activate
 uv pip install -e .
-# ortools is unpinned in setup.py; newer releases crash in the router
-# (OverflowError in RoutingIndexManager_IndexToNode). 9.5.2237 is known good:
-uv pip install "ortools==9.5.2237"
 ```
+
+`setup.py` pins `ortools==9.5.2237` on purpose: newer releases crash in the router
+(`OverflowError` in `RoutingIndexManager_IndexToNode`). Upstream still pins
+`protobuf==3.19.4`, which conflicts with ortools (upstream issue #43, PRs #41/#47);
+this fork uses `protobuf>=4.21.5,<5`. Keep these pins when merging upstream.
 
 Quick smoke run (about 10 seconds, no plots):
 

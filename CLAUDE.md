@@ -15,18 +15,20 @@ changes small so upstream merges stay clean.
 
 ## Setup and running
 
-Python 3.11 or older is required, because `setup.py` pins `numpy<1.24.0` (no wheels
-for 3.12+). `gifsicle` must be installed on the system for GIF output.
+Python 3.9 to 3.14 work (tested Dec 2026 with numpy 2.5, ortools 9.15, protobuf 6).
+`gifsicle` must be installed on the system for GIF output.
 
 ```bash
-uv venv -p 3.11 .venv && . .venv/bin/activate
-uv pip install -e .
+uv venv -p 3.13 .venv && . .venv/bin/activate
+uv pip install -e '.[test]'
 ```
 
-`setup.py` pins `ortools==9.5.2237` on purpose: newer releases crash in the router
-(`OverflowError` in `RoutingIndexManager_IndexToNode`). Upstream still pins
-`protobuf==3.19.4`, which conflicts with ortools (upstream issue #43, PRs #41/#47);
-this fork uses `protobuf>=4.21.5,<5`. Keep these pins when merging upstream.
+`setup.py` no longer pins numpy, ortools or protobuf. Newer ortools (>9.5) used to
+crash in the router (`OverflowError` in `RoutingIndexManager_IndexToNode`) because the
+transit callback returned numpy floats; `router.py` now casts to `int`. Upstream still
+pins `protobuf==3.19.4` and `ortools==9.5.2237` (upstream issue #43, PRs #41/#47); keep
+this fork's unpinned requirements when merging upstream. `imageio>=2.28` is required
+because `results.py` uses `imageio.v2` with GIF `duration` in milliseconds.
 
 Quick smoke run (about 10 seconds, no plots):
 
@@ -38,8 +40,11 @@ python bin/maxfield-plan example/example_portals.txt -n 2 \
 Docker (from upstream): `docker build -t maxfield .` then
 `docker run --rm -v $(pwd):/app maxfield ./example/example_portals.txt --num_agents 3 -v`.
 
-There is no test suite, linter config or CI. Verify changes with the smoke run above,
-and compare against the committed outputs in `example/` when touching output code.
+Tests: `pytest` (about 40 s) runs unit tests for each module plus end-to-end runs of
+the pipeline and the CLI in `tests/`. The plotting/GIF test is skipped without
+`gifsicle`. Plans are random, so tests seed `np.random` and check invariants (link
+counts, outbound limits, dependency order, every link assigned once), not exact
+output. There is no linter config or CI.
 
 ## Architecture
 
@@ -79,4 +84,5 @@ attached as Python attributes by the generator.
   blocks, `#` spacer comment lines, `str.format` rather than f-strings. Follow it.
 - Every source file has a GPLv3 header; keep it on new files.
 - Avoid NumPy aliases removed in 1.24+ (`np.int`, `np.float`, ...); use builtins.
+- Values passed to OR-Tools (callbacks, constraints) must be Python ints, not numpy types.
 - `.idea/` is committed in this fork (PyCharm project files).

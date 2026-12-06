@@ -38,7 +38,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import image
 from matplotlib.patches import Polygon
-import imageio
+import imageio.v2 as imageio
 from pygifsicle import optimize
 
 # AP gained for various actions
@@ -732,7 +732,7 @@ class Results:
         # Generate GIF
         #
         fname = os.path.join(self.outdir, 'plan_movie.gif')
-        with imageio.get_writer(fname, mode='I', duration=0.5) as writer:
+        with imageio.get_writer(fname, mode='I', duration=500, loop=0) as writer:
             for frame in frames:
                 image = imageio.imread(frame)
                 writer.append_data(image)

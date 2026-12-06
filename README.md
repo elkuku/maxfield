@@ -68,8 +68,16 @@ Then, Maxfield can be launched on Windows from any folder via
 	C:\Users\username\Documents\maxfield\env\Scripts\activate
 	python C:\Users\username\Documents\maxfield\bin\maxfield-plan
 
-N.B. There is a bug with the latest version of `ortools`, so we use
-an older version. See: https://github.com/google/or-tools/issues/3202
+Maxfield works with Python 3.9 through 3.14 and current releases of
+`numpy` (1.x and 2.x) and `ortools`.
+
+### Running the tests
+
+	pip install -e .[test]
+	pytest
+
+The suite takes about 40 seconds. The plotting test is skipped if
+`gifsicle` is not installed.
 
 ## Run Using Docker
 

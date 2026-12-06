@@ -99,15 +99,16 @@ def time_callback(origins_dists, count_cut_origins):
         return origins_dists[from_node][to_node] / _WALKSPEED
 
     #
-    # Pre-compute total time.
+    # Pre-compute total time. OR-Tools requires the callback to
+    # return a Python int; newer releases fail on numpy floats.
     #
     _total_time = {}
     for from_node in range(len(origins_dists)):
         _total_time[from_node] = {}
         for to_node in range(len(origins_dists)):
-            _total_time[from_node][to_node] = \
-                (action_time(from_node) +
-                 travel_time(from_node, to_node))
+            _total_time[from_node][to_node] = int(
+                action_time(from_node) +
+                travel_time(from_node, to_node))
 
     def time_evaluator(manager, from_index, to_index):
         """

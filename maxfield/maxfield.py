@@ -109,15 +109,16 @@ def read_portal_file(filename):
                 #
                 try:
                     try_keys = int(part.strip())
+                except ValueError:
+                    # not keys
+                    try_keys = None
+                if try_keys is not None:
                     if keys > 0:
                         raise ValueError(
                             "Portal {0} has multiple key entries".
                             format(name))
                     keys = try_keys
                     continue
-                except ValueError:
-                    # not keys
-                    pass
                 #
                 # See if this is SBUL
                 #

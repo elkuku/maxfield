@@ -5,3 +5,7 @@ tmp_*
 *.php
 *.pyc
 courtsquare/
+*.egg-info/
+.pytest_cache/
+__pycache__/
+.venv/

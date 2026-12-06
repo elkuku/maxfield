@@ -9,7 +9,7 @@ setup(
     packages=['maxfield'],
     python_requires='>=3.9',
     install_requires=['numpy', 'networkx', 'scipy', 'ortools>=9.5',
-                      'matplotlib', 'imageio>=2.28', 'pygifsicle'],
+                      'matplotlib', 'pillow'],
     extras_require={'test': ['pytest']},
     scripts=['bin/maxfield-plan'],
 )

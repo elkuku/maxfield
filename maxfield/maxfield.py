@@ -166,6 +166,7 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
              max_route_runtime=60,
              outdir='.', skip_plots=False, skip_step_plots=False,
              res_colors=False, skip_map_background=False,
+             plot_dpi=300, frame_per_link=False,
              output_csv=False, verbose=False):
     """
     Given a portal list file, determine the optimal linking and
@@ -208,6 +209,15 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
       skip_map_background :: boolean
         If True, do not fetch an OpenStreetMap background for the
         plots.
+      plot_dpi :: integer
+        The resolution of the plots and frames (dots per inch). The
+        figures are 7.6 x 8 inches, so 300 gives 2280 x 2400 pixels
+        and 80 gives 608 x 640 pixels.
+      frame_per_link :: boolean
+        If True, draw exactly one step-by-step frame per link, in the
+        order of agent_assignments (agent moves are drawn in the same
+        frame). Otherwise one frame per arrival time plus one for each
+        time agents moved.
       output_csv :: boolean
         If True, also output machine readable CSV files.
       verbose :: boolean
@@ -243,6 +253,7 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
     #
     results = Results(plan, outdir=outdir, res_colors=res_colors,
                       skip_map_background=skip_map_background,
+                      plot_dpi=plot_dpi, frame_per_link=frame_per_link,
                       output_csv=output_csv,verbose=verbose)
     results.key_prep()
     results.ownership_prep()

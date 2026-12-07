@@ -81,7 +81,7 @@ def test_fetch_stitches_tiles_and_crops(monkeypatch):
     requested = []
 
     def fake_urlopen(req, timeout=None):
-        assert timeout == 10
+        assert timeout == results._OSM_TIMEOUT
         assert 'Ingress-Maxfield' in req.get_header('User-agent')
         z, x, y = map(int, re.search(r'/(\d+)/(\d+)/(\d+)\.png$',
                                      req.full_url).groups())
@@ -109,12 +109,36 @@ def test_fetch_stitches_tiles_and_crops(monkeypatch):
 
 
 def test_fetch_fails_soft(monkeypatch, capsys):
+    calls = []
+
     def broken_urlopen(req, timeout=None):
+        calls.append(req.full_url)
         raise urllib.error.URLError('no network')
 
     monkeypatch.setattr(urllib.request, 'urlopen', broken_urlopen)
+    monkeypatch.setattr(results.time, 'sleep', lambda seconds: None)
     assert _fetch_osm_background(0., 0., 10) is None
+    # The first tile is tried a few times, then the background is skipped
+    assert len(calls) == results._OSM_ATTEMPTS
     assert 'Unable to connect' in capsys.readouterr().out
+
+
+def test_fetch_retries_a_slow_tile(monkeypatch, capsys):
+    failures = {'left': 1}
+    pauses = []
+
+    def flaky_urlopen(req, timeout=None):
+        if failures['left']:
+            failures['left'] -= 1
+            raise TimeoutError('The read operation timed out')
+        return _FakeResponse(_tile_png(128))
+
+    monkeypatch.setattr(urllib.request, 'urlopen', flaky_urlopen)
+    monkeypatch.setattr(results.time, 'sleep', pauses.append)
+    bg = _fetch_osm_background(13.4050, 52.5200, 16, size=640)
+    assert bg is not None
+    assert pauses == [1]
+    assert 'retrying' in capsys.readouterr().out
 
 
 def test_skip_map_background_makes_no_requests(monkeypatch, tmp_path,

@@ -82,6 +82,14 @@ if __name__ == "__main__":
         help=('Skip fetching an OpenStreetMap background '
               'for the plots.'))
     parser.add_argument(
+        '--plot_dpi', type=int, default=300,
+        help=('Resolution of the plots and frames in dots per inch '
+              '(300: 2280x2400 px, 80: 608x640 px).'))
+    parser.add_argument(
+        '--frame_per_link', action='store_true',
+        help=('Draw exactly one step-by-step frame per link, in the '
+              'order of agent_assignments.'))
+    parser.add_argument(
         '--output_csv', action='store_true',
         help='Output machine-readable CSV files.')
     parser.add_argument(

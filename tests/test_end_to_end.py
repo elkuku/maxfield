@@ -84,6 +84,30 @@ def test_step_plots_announce_the_frame_count(example_file, tmp_path,
     assert 'Saving GIF: merging frames with gifsicle.' in out
 
 
+@pytest.mark.skipif(shutil.which('gifsicle') is None,
+                    reason='gifsicle is not installed')
+def test_frame_per_link_and_plot_dpi(example_file, tmp_path, seeded, capsys):
+    from PIL import Image
+    maxfield(example_file, num_agents=3, num_field_iterations=5,
+             outdir=str(tmp_path), skip_map_background=True,
+             plot_dpi=80, frame_per_link=True, output_csv=True,
+             verbose=True)
+    with open(tmp_path / 'agent_assignments.csv') as fin:
+        num_links = len(list(csv.reader(fin))) - 1
+    frames = sorted(os.listdir(tmp_path / 'frames'))
+    # One initial frame plus exactly one frame per link
+    assert len(frames) == num_links + 1
+    out = capsys.readouterr().out
+    assert 'Generating step-by-step plots: {0} frames.'.format(
+        num_links + 1) in out
+    for fname in [os.path.join('frames', frames[1]), 'link_map.png']:
+        with Image.open(tmp_path / fname) as img:
+            assert img.size == (608, 640), fname
+    with Image.open(tmp_path / 'plan_movie.gif') as gif:
+        assert gif.size == (608, 640)
+        assert gif.n_frames == num_links + 1
+
+
 def test_command_line_output_is_line_buffered(tmp_path):
     # Progress must reach a log file line by line while the run is going,
     # not in 8 KB blocks or only at the end

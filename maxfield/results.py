@@ -29,6 +29,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 import urllib.error
 from io import BytesIO
@@ -48,6 +49,10 @@ _AP_PER_FIELD = 1250
 # OpenStreetMap tile server (256x256 px tiles). No API key required.
 _OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 _OSM_TILE_SIZE = 256
+# Per-request timeout in seconds, and how often a tile is tried before
+# the background is skipped (with a growing pause between the tries)
+_OSM_TIMEOUT = 30
+_OSM_ATTEMPTS = 3
 _OSM_USER_AGENT = "Ingress-Maxfield (https://github.com/elkuku/maxfield)"
 # Required by the OSM tile usage policy whenever tiles are shown
 _OSM_ATTRIBUTION = "\u00a9 OpenStreetMap contributors"
@@ -73,6 +78,32 @@ def _latlon_to_pixel(lon, lat, zoom):
     y = _OSM_TILE_SIZE * (0.5 - np.log((1. + siny) / (1. - siny)) / (4. * np.pi))
     scale = 2 ** zoom
     return x * scale, y * scale
+
+def _fetch_osm_tile(url):
+    """
+    Download one OpenStreetMap tile, trying again on network errors.
+
+    Inputs:
+      url :: string
+        The tile URL
+
+    Returns: data
+      data :: bytes
+        The PNG data of the tile
+
+    Raises: OSError
+      When every attempt failed
+    """
+    req = urllib.request.Request(url, headers={'User-Agent': _OSM_USER_AGENT})
+    for attempt in range(1, _OSM_ATTEMPTS + 1):
+        try:
+            return urllib.request.urlopen(req, timeout=_OSM_TIMEOUT).read()
+        except OSError as err:
+            if attempt == _OSM_ATTEMPTS:
+                raise
+            print("OpenStreetMap tile download failed ({0}), retrying.".
+                  format(err))
+            time.sleep(attempt)
 
 def _fetch_osm_background(center_lon, center_lat, zoom, size=640):
     """
@@ -110,10 +141,8 @@ def _fetch_osm_background(center_lon, center_lat, zoom, size=640):
         for tile_x in range(tile_x_min, tile_x_max + 1):
             url = _OSM_TILE_URL.format(
                 z=zoom, x=tile_x % num_tiles, y=tile_y)
-            req = urllib.request.Request(
-                url, headers={'User-Agent': _OSM_USER_AGENT})
             try:
-                tile_data = urllib.request.urlopen(req, timeout=10).read()
+                tile_data = _fetch_osm_tile(url)
             except OSError as err:
                 print("Unable to connect to OpenStreetMap tile server: {0}".
                       format(err))
@@ -214,7 +243,8 @@ class Results:
     The Results object handles the saving of plan data and plots.
     """
     def __init__(self, plan, outdir='', res_colors=False,
-                 skip_map_background=False,
+                 skip_map_background=False, plot_dpi=300,
+                 frame_per_link=False,
                  output_csv=False, verbose=False):
         """
         Initialize a new Planner object.
@@ -231,6 +261,15 @@ class Results:
           skip_map_background :: boolean
             If True, do not fetch an OpenStreetMap background for the
             plots.
+          plot_dpi :: integer
+            The resolution of the plots and frames (dots per inch). The
+            figures are 7.6 x 8 inches, so 300 gives 2280 x 2400 pixels
+            and 80 gives 608 x 640 pixels.
+          frame_per_link :: boolean
+            If True, draw exactly one step-by-step frame per link, in the
+            order of agent_assignments (agent moves are drawn in the same
+            frame). Otherwise one frame per arrival time plus one for each
+            time agents moved.
           output_csv :: boolean
             If True, also output machine-readable CSV files
           verbose :: boolean
@@ -242,6 +281,8 @@ class Results:
         self.plan = plan
         self.outdir = outdir
         self.skip_map_background = skip_map_background
+        self.plot_dpi = plot_dpi
+        self.frame_per_link = frame_per_link
         self.output_csv = output_csv
         self.verbose = verbose
         #
@@ -644,7 +685,7 @@ class Results:
         ax.set_title('Portal Map: {0}'.
                      format(len(self.plan.portals)), fontsize=18)
         fname = os.path.join(self.outdir, 'portal_map.png')
-        fig.savefig(fname, dpi=300)
+        fig.savefig(fname, dpi=self.plot_dpi)
         plt.close(fig)
         if self.verbose:
             print("File saved to: {0}".format(fname))
@@ -677,7 +718,7 @@ class Results:
                             self.plan.graph.num_fields),
                      fontsize=18)
         fname = os.path.join(self.outdir, 'link_map.png')
-        fig.savefig(fname, dpi=300)
+        fig.savefig(fname, dpi=self.plot_dpi)
         plt.close(fig)
         if self.verbose:
             print("File saved to: {0}".format(fname))
@@ -736,7 +777,7 @@ class Results:
         ax.set_title('Time: 00:00:00  Links:    0  Fields:    0  '
                      'AP: {0:>7d}'.format(num_ap), fontsize=18)
         fname = os.path.join(outdir, 'frame_00000.png')
-        fig.savefig(fname, dpi=300)
+        fig.savefig(fname, dpi=self.plot_dpi)
         frames.append(fname)
         #
         # Group assignments by arrival time, and plot each arrival
@@ -745,8 +786,23 @@ class Results:
         arrivals = list(set([ass['arrive'] for ass in
                              self.plan.assignments]))
         arrivals.sort()
-        num_frames = 1 + _count_step_frames(
-            self.plan.assignments, arrivals, agents_last_pos)
+        #
+        # Each group of assignments is drawn as one frame: all links of
+        # an arrival time, or (frame_per_link) each link on its own
+        #
+        groups = []
+        for arrival in arrivals:
+            my_ass = [ass for ass in self.plan.assignments
+                      if ass['arrive'] == arrival]
+            if self.frame_per_link:
+                groups.extend((arrival, [ass]) for ass in my_ass)
+            else:
+                groups.append((arrival, my_ass))
+        if self.frame_per_link:
+            num_frames = 1 + len(groups)
+        else:
+            num_frames = 1 + _count_step_frames(
+                self.plan.assignments, arrivals, agents_last_pos)
         if self.verbose:
             print("Generating step-by-step plots: {0} frames.".format(
                 num_frames))
@@ -754,12 +810,7 @@ class Results:
         # Plot agent movements, links, and fields
         #
         frame = 1
-        for arrival in arrivals:
-            #
-            # Get the assignments happening at this arrival time
-            #
-            my_ass = [ass for ass in self.plan.assignments
-                      if ass['arrive'] == arrival]
+        for arrival, my_ass in groups:
             #
             # Determine if agents moved since last frame
             #
@@ -796,9 +847,10 @@ class Results:
                 agents_last_pos[ass['agent']] = this_origin
             #
             # If at least one agent moved, save frame and remove
-            # movement lines
+            # movement lines (frame_per_link: keep them in the link's
+            # frame instead)
             #
-            if drawn_lines:
+            if drawn_lines and not self.frame_per_link:
                 #
                 # Update title, save
                 #
@@ -813,7 +865,7 @@ class Results:
                 fname = os.path.join(outdir, 'frame_{0:05d}.png'.
                                      format(frame))
                 frame += 1
-                fig.savefig(fname, dpi=300)
+                fig.savefig(fname, dpi=self.plot_dpi)
                 frames.append(fname)
                 #
                 # Remove drawn lines
@@ -854,8 +906,11 @@ class Results:
             fname = os.path.join(outdir, 'frame_{0:05d}.png'.
                                  format(frame))
             frame += 1
-            fig.savefig(fname, dpi=300)
+            fig.savefig(fname, dpi=self.plot_dpi)
             frames.append(fname)
+            if self.frame_per_link:
+                for line in drawn_lines:
+                    line.remove()
             #
             # Remove red patch, update to color and re-add
             #

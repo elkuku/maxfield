@@ -26,9 +26,13 @@ January 2020 - A complete re-write of original Ingress Maxfield.
 """
 
 import argparse
+import sys
 from maxfield import maxfield
 
 if __name__ == "__main__":
+    # Write each line at once, also when the output goes to a file or
+    # pipe, so callers can follow the progress in the log
+    sys.stdout.reconfigure(line_buffering=True)
     desc = ('Ingress Maxfield: An Ingress Linking and Fielding '
             'Strategy Generator.')
     parser = argparse.ArgumentParser(

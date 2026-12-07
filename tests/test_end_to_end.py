@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import re
 
 import pytest
 
@@ -67,6 +68,39 @@ def test_pipeline_with_plots(example_file, tmp_path, seeded):
     assert len(frames) > 10
     with open(tmp_path / 'plan_movie.gif', 'rb') as fin:
         assert fin.read(6) in (b'GIF87a', b'GIF89a')
+
+
+@pytest.mark.skipif(shutil.which('gifsicle') is None,
+                    reason='gifsicle is not installed')
+def test_step_plots_announce_the_frame_count(example_file, tmp_path,
+                                             seeded, capsys):
+    maxfield(example_file, num_agents=3, num_field_iterations=5,
+             outdir=str(tmp_path), skip_map_background=True, verbose=True)
+    out = capsys.readouterr().out
+    match = re.search(r'Generating step-by-step plots: (\d+) frames\.', out)
+    assert match, out
+    assert int(match.group(1)) == len(os.listdir(tmp_path / 'frames'))
+    assert 'Saving GIF: converting {0} frames.'.format(match.group(1)) in out
+    assert 'Saving GIF: merging frames with gifsicle.' in out
+
+
+def test_command_line_output_is_line_buffered(tmp_path):
+    # Progress must reach a log file line by line while the run is going,
+    # not in 8 KB blocks or only at the end
+    script = os.path.join(REPO_DIR, 'bin', 'maxfield-plan')
+    code = ('import atexit, runpy, sys\n'
+            'atexit.register(lambda: sys.stderr.write('
+            '"LINE_BUFFERING=%s" % sys.stdout.line_buffering))\n'
+            'sys.argv = ["maxfield-plan", "--version"]\n'
+            'runpy.run_path({0!r}, run_name="__main__")\n'.format(script))
+    env = dict(os.environ)
+    env['PYTHONPATH'] = REPO_DIR + os.pathsep + env.get('PYTHONPATH', '')
+    env.pop('PYTHONUNBUFFERED', None)
+    with open(tmp_path / 'log.txt', 'w') as fout:
+        proc = subprocess.run([sys.executable, '-c', code], stdout=fout,
+                              stderr=subprocess.PIPE, text=True, env=env,
+                              timeout=120)
+    assert 'LINE_BUFFERING=True' in proc.stderr, proc.stderr
 
 
 def test_command_line(example_file, tmp_path):

@@ -133,7 +133,39 @@ def _fetch_osm_background(center_lon, center_lat, zoom, size=640):
     offset_y = int(round(py_min - tile_y_min * _OSM_TILE_SIZE))
     return full_image[offset_y:offset_y+size, offset_x:offset_x+size]
 
-def _write_gif(frames, fname, delay_ms=500):
+def _count_step_frames(assignments, arrivals, agents_pos):
+    """
+    Count the frames step_plots() draws after the first one: one per
+    arrival time, plus one more for each arrival time at which at least
+    one agent moved.
+
+    Inputs:
+      assignments :: list of dicts
+        The plan's link assignments
+      arrivals :: list of scalars
+        The sorted, unique arrival times
+      agents_pos :: list of integers
+        The starting portal of each agent (not modified)
+
+    Returns: count
+      count :: integer
+        The number of frames
+    """
+    pos = list(agents_pos)
+    by_arrival = {}
+    for ass in assignments:
+        by_arrival.setdefault(ass['arrive'], []).append(ass)
+    count = 0
+    for arrival in arrivals:
+        moved = False
+        for ass in by_arrival[arrival]:
+            if pos[ass['agent']] != ass['location']:
+                moved = True
+                pos[ass['agent']] = ass['location']
+        count += 2 if moved else 1
+    return count
+
+def _write_gif(frames, fname, delay_ms=500, verbose=False):
     """
     Build an animated, looping GIF from PNG frames.
 
@@ -149,6 +181,8 @@ def _write_gif(frames, fname, delay_ms=500):
         The output GIF filename
       delay_ms :: integer
         The delay between frames (milliseconds)
+      verbose :: boolean
+        If True, print the progress
 
     Returns: Nothing
     """
@@ -157,12 +191,16 @@ def _write_gif(frames, fname, delay_ms=500):
         raise RuntimeError('gifsicle is required to build the GIF')
     tmpdir = tempfile.mkdtemp(prefix='gif_', dir=os.path.dirname(fname) or '.')
     try:
+        if verbose:
+            print("Saving GIF: converting {0} frames.".format(len(frames)))
         gif_frames = []
         for i, frame in enumerate(frames):
             gif_frame = os.path.join(tmpdir, 'frame_{0:05d}.gif'.format(i))
             with Image.open(frame) as img:
                 img.convert('RGB').quantize(colors=256).save(gif_frame)
             gif_frames.append(gif_frame)
+        if verbose:
+            print("Saving GIF: merging frames with gifsicle.")
         subprocess.run(
             [gifsicle, '--no-warnings', '--optimize=2',
              '--loopcount=forever',
@@ -657,8 +695,6 @@ class Results:
 
         Returns: Nothing
         """
-        if self.verbose:
-            print("Generating step-by-step plots.")
         #
         # Make frame directory if necessary
         #
@@ -709,6 +745,11 @@ class Results:
         arrivals = list(set([ass['arrive'] for ass in
                              self.plan.assignments]))
         arrivals.sort()
+        num_frames = 1 + _count_step_frames(
+            self.plan.assignments, arrivals, agents_last_pos)
+        if self.verbose:
+            print("Generating step-by-step plots: {0} frames.".format(
+                num_frames))
         #
         # Plot agent movements, links, and fields
         #
@@ -829,7 +870,7 @@ class Results:
         # Generate GIF
         #
         fname = os.path.join(self.outdir, 'plan_movie.gif')
-        _write_gif(frames, fname, delay_ms=500)
+        _write_gif(frames, fname, delay_ms=500, verbose=self.verbose)
         if self.verbose:
             print("GIF saved to {0}".format(fname))
             print()

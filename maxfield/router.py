@@ -283,48 +283,48 @@ class Router:
         time_dimension = routing.GetDimensionOrDie('time')
         time_dimension.SetGlobalSpanCostCoefficient(100)
         #
-        # Force order. If any of the links in the next group depend
-        # on any of the links in this group, then the next group can't
-        # be started until this one is finished. Otherwise, they can
-        # be built at the same time.
+        # Force order. Each group of links from one origin starts no
+        # earlier than the group before it. If any of the links in a
+        # group depend on any of the links in ANY earlier group (or
+        # on its origin portal), then the group can't be started until
+        # that earlier group is finished and communicated. Checking
+        # only the group right before is not enough: with several
+        # agents, a group could otherwise run in parallel with an
+        # earlier group it depends on, and close fields out of order.
         #
-        for i in range(1, len(origins_dists)-1):
-            # N.B. node i corresponds to count_cut_origins[i-1] since
+        group_starts = np.concatenate(
+            ([0], np.cumsum(count_cut_origins)[:-1])).astype(int)
+        for j in range(1, len(count_cut_origins)):
+            # N.B. node j+1 corresponds to count_cut_origins[j] since
             # the later has no depot.
-            this_index = manager.NodeToIndex(i)
-            next_index = manager.NodeToIndex(i+1)
-            #
-            # Get dependencies
-            #
-            this_link = int(np.sum(count_cut_origins[:i-1]))
-            this_size = count_cut_origins[i-1]
-            next_link = int(np.sum(count_cut_origins[:i]))
-            next_size = count_cut_origins[i]
-            for linki in range(this_link, this_link+this_size):
-                for linkj in range(next_link, next_link+next_size):
-                    if ((self.ordered_links[linki] in
-                         self.ordered_links_depends[linkj]) or
-                        (self.ordered_links[linki][0] in
-                         self.ordered_links_depends[linkj])):
-                        # Dependency conflict
-                        break
-                else:
-                    # No conflict yet
-                    continue
-                # Dependency conflict
-                break
-            else:
-                # No conflict, so they can be started simultaneously
-                routing.solver().Add(
-                    (time_dimension.CumulVar(next_index) >=
-                     time_dimension.CumulVar(this_index)))
-                continue
-            # is a conflict, so next has to be after this is finished
-            # and communicated
+            next_index = manager.NodeToIndex(j+1)
             routing.solver().Add(
-                (time_dimension.CumulVar(next_index) >
-                 (time_dimension.CumulVar(this_index) + 
-                  count_cut_origins[i-1]*_LINKTIME + _COMMTIME)))
+                (time_dimension.CumulVar(next_index) >=
+                 time_dimension.CumulVar(manager.NodeToIndex(j))))
+            #
+            # Get dependencies of this group
+            #
+            next_depends = set()
+            for linkj in range(group_starts[j],
+                               group_starts[j]+count_cut_origins[j]):
+                next_depends.update(self.ordered_links_depends[linkj])
+            if not next_depends:
+                continue
+            for i in range(j):
+                this_index = manager.NodeToIndex(i+1)
+                this_links = self.ordered_links[
+                    group_starts[i]:group_starts[i]+count_cut_origins[i]]
+                if (ordered_cut_origins[i] in next_depends or
+                        any(link in next_depends for link in this_links)):
+                    #
+                    # Dependency conflict, so next has to be after
+                    # this is finished and communicated
+                    #
+                    routing.solver().Add(
+                        (time_dimension.CumulVar(next_index) >
+                         (time_dimension.CumulVar(this_index) +
+                          int(count_cut_origins[i])*_LINKTIME +
+                          _COMMTIME)))
         #
         # Start immediately, and we're trying to minimize total time.
         #

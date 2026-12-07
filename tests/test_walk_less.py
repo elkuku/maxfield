@@ -103,6 +103,34 @@ def random_portals(num, seed):
              'keys': 0, 'sbul': False} for i in range(num)]
 
 
+def segments_cross(p1, p2, p3, p4):
+    """
+    True if the segments p1-p2 and p3-p4 cross (or touch away from
+    their end points).
+    """
+    def orient(a, b, c):
+        return np.sign((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]))
+    d1, d2 = orient(p3, p4, p1), orient(p3, p4, p2)
+    d3, d4 = orient(p1, p2, p3), orient(p1, p2, p4)
+    return d1*d2 <= 0 and d3*d4 <= 0
+
+
+def check_no_crossings(graph, portals_gno):
+    """
+    No two links that do not share a portal cross each other. Links
+    are straight lines in the gnomonic projection.
+    """
+    links = list(graph.edges)
+    for i, link1 in enumerate(links):
+        for link2 in links[i+1:]:
+            if set(link1) & set(link2):
+                continue
+            assert not segments_cross(
+                portals_gno[link1[0]], portals_gno[link1[1]],
+                portals_gno[link2[0]], portals_gno[link2[1]]), \
+                '{0} crosses {1}'.format(link1, link2)
+
+
 def test_walk_less_plans_are_valid_and_never_longer():
     portals = random_portals(30, 1)
     plan = Plan(portals)
@@ -117,6 +145,7 @@ def test_walk_less_plans_are_valid_and_never_longer():
         walk_less = Generator(plan, walk_less=True).generate(seed)
         assert walk_less.ap == default.ap > 0
         check_graph(walk_less, portals)
+        check_no_crossings(walk_less, plan.portals_gno)
         assert walk_less.length == get_path_length(walk_less,
                                                    plan.portals_dists)
         assert walk_less.length <= default.length

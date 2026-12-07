@@ -96,3 +96,42 @@ def test_plan_route_agents_updates_order(optimized_plan):
     graph = optimized_plan.graph
     for i, a in enumerate(assignments):
         assert graph.edges[a['location'], a['link']]['order'] == i
+
+
+def random_portals(num, seed):
+    """
+    num random portals in an area of about 1.3 x 1.3 km.
+    """
+    rng = np.random.default_rng(seed)
+    return [{'name': 'Portal {0}'.format(i),
+             'lat': 47.6 + rng.random()*0.012,
+             'lon': -122.33 + rng.random()*0.018,
+             'keys': 0, 'sbul': False} for i in range(num)]
+
+
+@pytest.mark.parametrize('seed', [1, 2])
+def test_route_multiple_agents_respects_all_dependencies(seed):
+    # Each link must be started only after every link it depends on
+    # (and every link from a portal it depends on) is done, even if
+    # that link belongs to an earlier, non-adjacent group of links.
+    # These seeds broke that before the router checked all earlier
+    # groups, not just the one right before.
+    from maxfield.plan import Plan
+    np.random.seed(seed)
+    plan = Plan(random_portals(20, seed), num_agents=3)
+    plan.optimize(num_field_iterations=10)
+    graph = plan.graph
+    depends = {link: list(graph.edges[link]['depends'])
+               for link in graph.edges}
+    rtr = Router(graph, plan.portals_dists, num_agents=3,
+                 max_route_solutions=100, max_route_runtime=10)
+    assignments = rtr.route_agents()
+    check_assignments(assignments, graph, 3)
+    done = {(a['location'], a['link']): a['depart'] for a in assignments}
+    for a in assignments:
+        for dep in depends[(a['location'], a['link'])]:
+            if isinstance(dep, tuple):
+                assert done[dep] <= a['arrive']
+            else:
+                for link in graph.out_edges(dep):
+                    assert done[link] <= a['arrive']

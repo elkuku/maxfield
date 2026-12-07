@@ -75,6 +75,10 @@ runs the pipeline:
      iteration; roughly 40 to 55% less single-agent walking at 60 to 90 portals.
 4. `Plan.route_agents()` uses `router.py`, an OR-Tools vehicle routing model, to split
    the ordered links among agents and minimize total build time.
+   Each origin group must start after every earlier group it depends on, not just the
+   one right before it (fork fix, Dec 2026). Upstream only checked adjacent groups, so
+   with several agents a link could run before a link it needs and close fields out of
+   order.
 5. `results.py` `Results` writes key prep, ownership prep, per-agent assignments
    (`.txt`, plus `.csv` with `--output_csv`), portal and link maps, step frames and a
    GIF (matplotlib, imageio, pygifsicle). Optional Google Maps static backgrounds use

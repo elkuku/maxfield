@@ -167,7 +167,7 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
              outdir='.', skip_plots=False, skip_step_plots=False,
              res_colors=False, skip_map_background=False,
              plot_dpi=300, frame_per_link=False,
-             output_csv=False, verbose=False):
+             output_csv=False, walk_less=False, verbose=False):
     """
     Given a portal list file, determine the optimal linking and
     fielding strategy to maximize AP, minimize walking distance, and
@@ -220,6 +220,11 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
         time agents moved.
       output_csv :: boolean
         If True, also output machine readable CSV files.
+      walk_less :: boolean
+        If True, optimize harder for a short walk: re-order links
+        until there is no further improvement and reverse links where
+        that shortens the walk, accepting that some portals need more
+        keys. Slower per field iteration.
       verbose :: boolean
         If True, display helpful information along the way
 
@@ -242,7 +247,7 @@ def maxfield(filename, num_agents=1, num_field_iterations=1000,
     # Optimize Plan
     #
     plan.optimize(num_field_iterations=num_field_iterations,
-                  num_cpus=num_cpus)
+                  num_cpus=num_cpus, walk_less=walk_less)
     #
     # Determine agent link assignments
     #

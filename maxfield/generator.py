@@ -31,9 +31,18 @@ from .fielder import Fielder
 from .reorder import reorder_links_origin
 from .reorder import reorder_links_depends
 from .reorder import get_path_length
+from .reorder import flip_links_for_walking
 
 # Timeout link reordering after this many iterations
 _N_REORDER_ATTEMPTS = 100
+
+# With walk_less, keep re-ordering until there is no improvement.
+# This limit is only a safety net.
+_N_REORDER_ATTEMPTS_WALK_LESS = 100000
+
+# With walk_less, alternate link flipping and re-ordering at most this
+# many times
+_N_FLIP_ROUNDS = 50
 
 # AP gained for various actions
 _AP_PER_PORTAL = 1750 # assuming capture and full resonator deployment
@@ -61,19 +70,51 @@ class Generator:
     """
     The Generator object handles the field generation for a plan.
     """
-    def __init__(self, plan):
+    def __init__(self, plan, walk_less=False):
         """
         Create a new Generator object.
 
         Inputs:
           plan :: plan.Plan object
             The plan for which we are creating fields.
+          walk_less :: boolean
+            If True, re-order links until there is no further
+            improvement (instead of stopping after
+            _N_REORDER_ATTEMPTS moves), and reverse links where that
+            shortens the walk, even if it means more keys for some
+            portals. Slower, but plans need much less walking,
+            especially for larger portal lists.
 
         Returns: generator
           generator :: generator.Generator object
             A new Generator object.
         """
         self.plan = plan
+        self.walk_less = walk_less
+
+    def reorder_depends(self, graph, max_tries):
+        """
+        Re-arrange links to minimize build time by moving blocks of
+        links around. Do so until there is no further improvement or
+        we reach max_tries moves.
+
+        Inputs:
+          graph :: nextworkx graph object
+            The graph for this plan
+          max_tries :: integer
+            The maximum number of moves
+
+        Returns: Nothing
+        """
+        num_tries = 0
+        while (num_tries < max_tries and
+               reorder_links_depends(graph, self.plan.portals_dists)):
+            #
+            # Re-ordering may have altered fields and dependencies, so
+            # reset and re-determine
+            #
+            reset(graph)
+            num_tries += 1
 
     def generate(self, num):
         """
@@ -135,15 +176,21 @@ class Generator:
         # of links around. Do so until there is no further
         # improvement or we timeout.
         #
-        num_tries = 0
-        while (reorder_links_depends(graph, self.plan.portals_dists)
-               and num_tries < _N_REORDER_ATTEMPTS):
+        max_tries = _N_REORDER_ATTEMPTS
+        if self.walk_less:
+            max_tries = _N_REORDER_ATTEMPTS_WALK_LESS
+        self.reorder_depends(graph, max_tries)
+        if self.walk_less:
             #
-            # Re-ordering may have altered fields and dependencies, so
-            # reset and re-determine
+            # Reverse links where that shortens the walk, then
+            # re-order again, until neither helps any more
             #
-            reset(graph)
-            num_tries += 1
+            for _ in range(_N_FLIP_ROUNDS):
+                if not flip_links_for_walking(graph,
+                                              self.plan.portals_dists):
+                    break
+                reset(graph)
+                self.reorder_depends(graph, max_tries)
         #
         # Determine the maximum number of keys needed for any portal
         #

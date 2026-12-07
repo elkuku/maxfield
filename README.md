@@ -199,7 +199,7 @@ usage: maxfield.py [-h] [--version] [-n NUM_AGENTS]
                    [--max_route_solutions MAX_ROUTE_SOLUTIONS]
                    [--max_route_runtime MAX_ROUTE_RUNTIME] [-o OUTDIR]
                    [--skip_plots] [--skip_step_plots] [-r]
-                   [--skip_map_background] [--output_csv] [-v]
+                   [--skip_map_background] [--walk_less] [--output_csv] [-v]
                    filename
 
 Ingress Maxfield: An Ingress Linking and Fielding Strategy Generator.
@@ -234,6 +234,8 @@ optional arguments:
   --skip_map_background
                         Skip fetching an OpenStreetMap background for the
                         plots. (default: False)
+  --walk_less           Optimize harder for a short walk, accepting more keys
+                        for some portals. Slower. (default: False)
   --output_csv          Output machine-readable CSV files. (default: False)
   -v, --verbose         Print information along the way. (default: False)
 ```

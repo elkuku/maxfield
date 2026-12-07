@@ -108,7 +108,8 @@ class Plan:
             self.graph.nodes[i]['sbul'] = portal['sbul']
             self.graph.nodes[i]['keys'] = portal['keys']
 
-    def optimize(self, num_field_iterations=100, num_cpus=1):
+    def optimize(self, num_field_iterations=100, num_cpus=1,
+                 walk_less=False):
         """
         Generate many fielding plans and find the one that maximizes
         AP, minimizes single-agent walking distance, 
@@ -125,13 +126,17 @@ class Plan:
             If 1, do not use multiprocessing.
             If < 1, use maximum available CPUs.
             Otherwise, use this many CPUs.
+          walk_less :: boolean
+            If True, spend more time re-ordering links and reverse
+            links where that shortens the walk, accepting that some
+            portals need more keys.
 
         Returns: Nothing
         """
         #
         # Generate many field plans using a Generator
         #
-        generator = Generator(self)
+        generator = Generator(self, walk_less=walk_less)
         if num_cpus == 1:
             #
             # No multiprocessing
@@ -185,6 +190,8 @@ class Plan:
               format(self.graph.num_fields))
         print("    max keys needed = {0}".
               format(self.graph.max_keys))
+        print("    walk distance   = {0} m".
+              format(int(self.graph.length)))
         print("    AP from portals = {0}".
               format(self.graph.ap_portals))
         print("    AP from links   = {0}".

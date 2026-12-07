@@ -90,6 +90,10 @@ if __name__ == "__main__":
         help=('Draw exactly one step-by-step frame per link, in the '
               'order of agent_assignments.'))
     parser.add_argument(
+        '--walk_less', action='store_true',
+        help=('Optimize harder for a short walk, accepting more '
+              'keys for some portals. Slower.'))
+    parser.add_argument(
         '--output_csv', action='store_true',
         help='Output machine-readable CSV files.')
     parser.add_argument(

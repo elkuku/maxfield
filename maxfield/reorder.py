@@ -363,3 +363,58 @@ def reorder_links_depends(graph, portals_dists):
     # we return False
     #
     return False
+
+def flip_links_for_walking(graph, portals_dists):
+    """
+    Reverse reversible links when throwing them from the other end
+    shortens the walk, i.e. when the other end is closer to the
+    portals where the agent stands just before and just after this
+    link. The receiving portal then needs one more key and the
+    original origin one fewer, so this trades keys for walking.
+    Update the graph in place.
+
+    Inputs:
+      graph :: nextworkx graph object
+        The graph for this plan
+      portals_dists :: (N,N) array of scalars
+        The spherical distance between each of the N portals
+
+    Returns: flipped
+      flipped :: boolean
+        True if any link was reversed
+    """
+    #
+    # Get links in order
+    #
+    link_orders = [graph.edges[link]['order'] for link in graph.edges]
+    ordered_links = [link for _, link in sorted(zip(link_orders, list(graph.edges)))]
+    flipped = False
+    for i, link in enumerate(ordered_links):
+        if not graph.edges[link]['reversible']:
+            continue
+        if not can_add_outbound(graph, link[1]):
+            continue
+        #
+        # Walking distance to and from this link's origin, compared
+        # with the same distance if the link starts at the other end
+        #
+        old_length = 0
+        new_length = 0
+        if i > 0:
+            before = ordered_links[i-1][0]
+            old_length += portals_dists[before, link[0]]
+            new_length += portals_dists[before, link[1]]
+        if i < len(ordered_links)-1:
+            after = ordered_links[i+1][0]
+            old_length += portals_dists[link[0], after]
+            new_length += portals_dists[link[1], after]
+        if new_length < old_length:
+            #
+            # Add reversed link with the same properties, remove
+            # old edge
+            #
+            graph.add_edge(link[1], link[0], **graph.edges[link])
+            graph.remove_edge(link[0], link[1])
+            ordered_links[i] = (link[1], link[0])
+            flipped = True
+    return flipped

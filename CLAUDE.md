@@ -67,6 +67,12 @@ runs the pipeline:
      (40 with SBUL). `DeadendError` signals an invalid random attempt.
    - `reorder.py`: reorders links to cut walking distance while respecting link
      dependencies (a link must exist before the fields that need it).
+   - `--walk_less` (`walk_less=True`, fork-only): the block re-ordering in
+     `reorder_links_depends` normally stops after 100 moves (`_N_REORDER_ATTEMPTS`),
+     which leaves plans of 50+ portals far from a short walk. With `walk_less` it runs
+     until no move helps, and `flip_links_for_walking` reverses reversible links
+     toward where the agent stands (more keys at some portals). About 2x slower per
+     iteration; roughly 40 to 55% less single-agent walking at 60 to 90 portals.
 4. `Plan.route_agents()` uses `router.py`, an OR-Tools vehicle routing model, to split
    the ordered links among agents and minimize total build time.
 5. `results.py` `Results` writes key prep, ownership prep, per-agent assignments
